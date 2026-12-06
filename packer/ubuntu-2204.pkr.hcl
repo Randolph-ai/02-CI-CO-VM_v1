@@ -261,6 +261,30 @@ build {
       "sudo systemctl restart sshd",
 
       #=====================
+      # NEU: 06.12.26 CIS-Härtung: Direkten root-Login per SSH verbieten
+      #
+      # WAS: PermitRootLogin no - root darf sich nie direkt anmelden,
+      # auch nicht mit Schlüssel. Admins melden sich mit eigenem Konto
+      # an und nutzen sudo -> jede Aktion steht mit Konto im auth.log.
+      #
+      # WARUM: Realitätscheck 06.12. auf VM 1001 ergab
+      # "permitrootlogin without-password" (root-Login mit Schlüssel
+      # erlaubt). Bisher bremste nur ein cloud-init-Eintrag in
+      # /root/.ssh/authorized_keys ("Please login as ...") - das ist
+      # eine Notlösung, keine Regel in der SSH-Konfiguration.
+      #
+      # WIE: eigene Datei in sshd_config.d statt sed. SSH nimmt bei
+      # jeder Einstellung den ERSTEN gefundenen Wert, und die Dateien
+      # in sshd_config.d werden vor der Hauptdatei gelesen -> "10-"
+      # gewinnt gegen spätere Dateien. sshd -t prüft die Syntax VOR
+      # dem Neustart (Fehler = Build bricht ab statt kaputtem SSH).
+      # sshd -T zeigt im Build-Log den wirksamen Wert als Beleg.
+      "printf 'PermitRootLogin no\\n' | sudo tee /etc/ssh/sshd_config.d/10-hardening.conf > /dev/null",
+      "sudo sshd -t",
+      "sudo systemctl restart sshd",
+      "sudo sshd -T | grep -i '^permitrootlogin'",
+
+      #=====================
       # NEU: 28.07.26 CIS-Härtung: Firewall-Baseline (UFW)
       #
       # UFW blockiert standardmäßig ALLE eingehenden Verbindungen und
