@@ -246,14 +246,15 @@ jobs:
     runs-on: [self-hosted, proxmox]
     # =============================================================
     # ENV (Phase 3): Schlüssel für HCP Terraform, gilt für ALLE Steps
-    # in Job 3 (init, apply, output). State liegt in 02-CI-CO-VM.
+    # in Job 3 (init, apply, output). State liegt bei HCP Terraform,
+    # Workspace 02-CI-CO-VM (nicht im Repo).
     # =============================================================
     env:
       TF_TOKEN_app_terraform_io: ${{ secrets.TF_API_TOKEN }}
 
     # =============================================================
-    # OUTPUTS: IP-Adressen für nachfolgende Jobs 
-    # kommt von Schritt 6: VM IP-Adressen auslesen
+    # OUTPUTS: IP-Adressen und verwendete Template-ID für nachfolgende Jobs
+    # kommt von Schritt 7: VM IPs und verwendete Template-ID auslesen
     # =============================================================
     outputs:
       vm_ip: ${{ steps.get-ip.outputs.vm_ip }}          # Web-Server IP
@@ -280,16 +281,15 @@ jobs:
       - name: Effektive Template-ID bestimmen
         id: effective-template
         run: |
-          if [ -n "${{ github.event.inputs.template_id }}" ]; then
+          if [ -n "${{ github.event.inputs.template_id }}" ]; then             # Fall 1: manuell eingegeben
             EFFECTIVE_ID="${{ github.event.inputs.template_id }}"
-          elif [ -n "${{ needs.build-template.outputs.new_template_id }}" ]; then
-            EFFECTIVE_ID="${{ needs.build-template.outputs.new_template_id }}"
-          else
-            EFFECTIVE_ID=""
+          elif [ -n "${{ needs.build-template.outputs.new_template_id }}" ]; then  # Fall 2: Packer ist gelaufen
+            EFFECTIVE_ID="${{ needs.build-template.outputs.new_template_id }}"     # neue Template-ID von Packer
+          else                                                                   # Fall 3: nichts von beidem
+            EFFECTIVE_ID=""                                                      # leer -> Default aus variables.tf
           fi
           echo "Effektive Template-ID: $EFFECTIVE_ID"
           echo "template_id=$EFFECTIVE_ID" >> "$GITHUB_OUTPUT"
-          
 
       # ---------------------------------------------------------------
       # Schritt 3: Terraform-Installation prüfen
@@ -352,9 +352,9 @@ jobs:
           TF_VAR_ssh_public_key: ${{ secrets.SSH_PUBLIC_KEY }}
 
       # ---------------------------------------------------------------
-      # Schritt 7: VM IP-Adressen auslesen
+      # Schritt 7: VM IPs und verwendete Template-ID auslesen
       # ---------------------------------------------------------------
-      # IPs aus Terraform-Outputs lesen und weitergeben.
+      # IPs und verwendete Template-ID aus Terraform-Outputs lesen und weitergeben.
       - name: VM IP-Adresse auslesen
         id: get-ip  # wird in "outputs" referenziert
         run: |
@@ -380,8 +380,9 @@ jobs:
           echo "✅ VM IP gefunden: $VM_IP"
           echo "✅ DB-Server IP gefunden: $DB_VM_IP"
           echo "✅ Test-VM IP gefunden: $TEST_VM_IP"
+          echo "ℹ️ Verwendete Template-ID: ${USED_TEMPLATE_ID:-leer}"  # Prüflücke: Wert im Log sichtbar
 
-          # IPs als Output für Folg ejobs bereitstellen
+          # IPs und Template-ID als Output für Folgejobs bereitstellen
           echo "vm_ip=$VM_IP" >> $GITHUB_OUTPUT
           echo "db_vm_ip=$DB_VM_IP" >> $GITHUB_OUTPUT
           echo "test_vm_ip=$TEST_VM_IP" >> $GITHUB_OUTPUT  
