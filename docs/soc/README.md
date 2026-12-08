@@ -19,6 +19,7 @@ als sicher beherrscht.
 | 002 | 06.11.2026 | Admin-Aktion im Server finden · ② selbst geführt | Gleiche Übung mit `socat`; Untersuchung selbst geführt, Ticket mit ATT&CK-Zeile | [Bericht](berichte/2026-11-06_admin-installiert-tool-socat.md) | ✅ |
 | 003 | 07.11.2026 | Admin-Aktion im Server finden · ③ allein | `chisel` per `curl` installiert (an `apt` vorbei) – Spur nur in `auth.log`, nicht in `apt/history.log`/`dpkg.log`; zeigt die Lücke der apt-Erkennung; Ticket mit ATT&CK-Zeile, Login per `gh run list` geklärt | [Bericht](berichte/2026-11-07_curl-chisel-ohne-apt.md) | ✅ |
 | 004 | 06.12.2026 | S2 Portscan abschließen · ① Wireshark-Filter | SYN-Scan Kali → web-server-prod (Mitschnitt vom 28.10.) in Wireshark ausgewertet: 2000 Anklopf-Pakete in ca. 5 s; 22/80 open, 443 closed (Firewall lässt unnötig durch), 997 filtered; nmap-Ergebnis im Mitschnitt belegt | [Bericht](berichte/2026-12-06_s2-portscan.md) | ✅ |
+| 005 | 08.12.2026 | S2 Portscan abschließen · ③ andere Scan-Option | Connect-Scan (`nmap -sT`) statt SYN-Scan: vollständiger Handshake an Port 22 im Mitschnitt belegt, Kali legt sofort mit `RST` auf; keine Spur in `auth.log` und SSH-Journal → Portscans sieht man im Netz, nicht im Host-Log | [Bericht](berichte/2026-12-08_s2-portscan-connect-scan.md) | ✅ |
 
 **Legende:** ✅ abgeschlossen · 🔄 läuft · 🔁 wird wiederholt
 
