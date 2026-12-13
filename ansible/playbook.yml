@@ -3,7 +3,7 @@
 # ============================================================
 # Autor:           Randolph Bluming
 # Erstellt am:     2026-06-29
-# Letzte Änderung: 2026-08-27
+# Letzte Änderung: 2026-12-13
 # Funktion:        Vollständige Konfiguration von Web- und DB-Server
 # Ziel-VMs:        web-server-prod (10.0.30.101)
 #                  db-server-prod  (10.0.30.102)
@@ -19,6 +19,8 @@
 #     4. Nginx starten & für Autostart aktivieren
 #     5. Eine eigene index.html erstellen (mit Hostname/IP)
 #     6. Prüfen ob Nginx wirklich antwortet
+#     7. Root-Login per SSH verbieten (gleiche Datei wie im
+#        Packer-Template: sshd_config.d/10-hardening.conf)
 #
 #   PLAY 2 - DB-Server:
 #     1. System-Pakete aktualisieren
@@ -143,6 +145,31 @@
           Status: {{ nginx_check.status }}
           Host:   {{ ansible_hostname }}
           IP:     {{ ansible_default_ipv4.address }}
+
+    # ==========================================================
+    # TASK 10: ROOT-LOGIN PER SSH VERBIETEN
+    # ==========================================================
+    # Gleiche Datei und gleicher Inhalt wie im Packer-Template
+    # (ab Template 108): eine Härtung, ein Ort.
+    # Include-Dateien in sshd_config.d werden zuerst gelesen,
+    # der erste Wert gewinnt.
+    - name: Root-Login per SSH verbieten
+      copy:
+        content: "PermitRootLogin no\n"
+        dest: /etc/ssh/sshd_config.d/10-hardening.conf
+        owner: root
+        group: root
+        mode: '0644'
+      notify: SSH neu laden
+
+  handlers:
+    # ==========================================================
+    # HANDLER: SSH NEU LADEN (offene Sitzungen bleiben bestehen)
+    # ==========================================================
+    - name: SSH neu laden
+      service:
+        name: ssh
+        state: reloaded
 
 # =================================================================
 # ============ PLAY 2: DB-SERVER ==================================
