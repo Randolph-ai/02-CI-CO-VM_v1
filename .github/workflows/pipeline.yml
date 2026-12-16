@@ -602,6 +602,7 @@ jobs:
     if: |
       always() && 
       needs.configure-vm.result == 'success' &&
+      needs.build-template.result == 'success' &&
       github.event_name == 'push' &&
       github.ref == 'refs/heads/main'
     runs-on: [self-hosted, proxmox]
