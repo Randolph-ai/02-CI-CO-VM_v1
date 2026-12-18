@@ -61,10 +61,10 @@ Dieses Projekt ist ein privates Lernprojekt und **orientiert sich an den Prinzip
 
 | DORA-Säule | Was DORA verlangt | Umsetzung im Projekt | Stand |
 |---|---|---|---|
-| **IKT-Risikomanagement** | Systeme schützen, Schwachstellen vermeiden | Gehärtetes Golden Image ([CIS-Härtung](docs/cis-hardening.md)) · Security-Gate vor jedem Deploy ([Checkov](docs/security-gates.md)) · eigener Zugangs-Token pro Pipeline-Job, minimale Rechte ([Authentifizierung](docs/authentication.md)) | ✅ umgesetzt |
+| **IKT-Risikomanagement** | Systeme schützen, Schwachstellen vermeiden | Gehärtetes Golden Image ([CIS-Härtung](docs/cis-hardening.md)) · Security-Gate vor jedem Deploy ([Checkov](docs/security-gates.md)) · Root-Login per SSH gesperrt (Packer + Ansible), ein eigener Check stoppt die Pipeline, bevor Ansible ihn wieder erlaubt · eigener Zugangs-Token pro Pipeline-Job, minimale Rechte ([Authentifizierung](docs/authentication.md)) | ✅ umgesetzt |
 | **Vorfallmanagement** | Vorfälle erkennen, einstufen, dokumentieren | Ereignisse aus der [Cyber Range](#-cyber-range) als Incident-Ticket mit Einstufung (Classification, Severity) – [Berichte](docs/soc/README.md) | 🔶 begonnen |
-| **Resilienztests** | Regelmäßig testen, ob die Abwehr hält | Neues Template wird erst nach erfolgreichem Testlauf freigegeben (Promotion) · Angriffe in der [Cyber Range](#-cyber-range): Portscan durchgeführt, SSH-Brute-Force geplant | 🔶 teilweise |
-| **Drittparteirisiko** | Abhängigkeit von Dienstleistern beherrschen | HCP Terraform und GitHub als externe Dienste bewusst eingeordnet · Ausweg bei Anbieterausfall: State-Sicherung per `terraform state pull` ([Details](docs/konfiguration.md#terraform-state-in-hcp-terraform-phase-3)) | 🔶 manuell, Automatisierung geplant |
+| **Resilienztests** | Regelmäßig testen, ob die Abwehr hält | Neues Template wird erst nach erfolgreichem Testlauf freigegeben (Promotion) · Angriffe in der [Cyber Range](#-cyber-range): Portscan und SSH-Brute-Force (drei Varianten) durchgeführt · Root-Login nach der Härtung nachweislich abgewiesen | 🔶 teilweise |
+| **Drittparteirisiko** | Abhängigkeit von Dienstleistern beherrschen | HCP Terraform und GitHub als externe Dienste bewusst eingeordnet · Praxisfall HCP-Ausfall (Dezember 2026): Zugangs-Token getauscht, State geprüft und gesichert · Ausweg bei Anbieterausfall: State-Sicherung per `terraform state pull` ([Details](docs/konfiguration.md#terraform-state-in-hcp-terraform-phase-3)) | 🔶 manuell, Automatisierung geplant |
 
 [↑ Nach oben](#-inhaltsverzeichnis)
 
@@ -233,12 +233,12 @@ Das Projekt wächst in aufeinander aufbauenden Phasen Richtung Enterprise-Reife.
 
 | Phase | Thema | Kernidee | DORA-Säule | Status |
 |---|---|---|---|---|
-| **2A** | Security-Gate (Checkov) | Statische IaC-Analyse **vor** dem Deploy: hartes Gate für Terraform, weiches Gate für Ansible, eigene Custom Checks – [Details](docs/security-gates.md) | IKT-Risikomanagement | ✅ abgeschlossen |
+| **2A** | Security-Gate (Checkov) | Statische IaC-Analyse **vor** dem Deploy: hartes Gate für Terraform, weiches Gate für Ansible mit hartem Stopp bei erlaubtem Root-Login, eigene Custom Checks – [Details](docs/security-gates.md) | IKT-Risikomanagement | ✅ abgeschlossen |
 | **2B** | CIS-Härtung des Golden Images | Härtung **einmal** im Packer-Template statt pro VM (SSH, Firewall, Updates, Dienste); neues Template erst nach erfolgreichem Testlauf freigegeben (Promotion) – [Details](docs/cis-hardening.md) | IKT-Risikomanagement, Resilienztests | ✅ abgeschlossen |
 | **2C** | Zweite VM (DB-Server) | PostgreSQL-VM aus dem gehärteten Image, Netzwerkzugriff Web-Server → DB-Server über drei Ebenen (Firewall, Lauschen, Zugriffsregel) – [Details](docs/db-server-architecture.md) | IKT-Risikomanagement | ✅ abgeschlossen |
 | **3** | State-Backend (HCP Terraform) | Zentraler, versionierter und gesperrter Terraform-State statt lokaler `.tfstate`-Datei – [Details](docs/konfiguration.md#terraform-state-in-hcp-terraform-phase-3) | Drittparteirisiko | ✅ abgeschlossen |
-| **3+** | Härtung aus SOC-Befund | Befund aus der Cyber Range (Root-Login per SSH) wird per Packer im Golden Image geschlossen und in der Pipeline geprüft (Test auf der VM + Custom Checkov Check) | IKT-Risikomanagement, Resilienztests | ⏳ als Nächstes |
-| **4** | Dynamisches Inventar | Ansible fragt Proxmox live nach existierenden VMs ab, statt IPs manuell in `inventory.ini` zu pflegen – keine VM wird vergessen | IKT-Risikomanagement | 🔜 danach |
+| **3+** | Härtung aus SOC-Befund | Befund aus der Cyber Range (Root-Login per SSH) ist per Packer im Golden Image und per Ansible auf dem Web-Server geschlossen und wird in der Pipeline geprüft (Test auf der VM + Custom Checkov Check) | IKT-Risikomanagement, Resilienztests | ✅ abgeschlossen |
+| **4** | Dynamisches Inventar | Ansible fragt Proxmox live nach existierenden VMs ab, statt IPs manuell in `inventory.ini` zu pflegen – keine VM wird vergessen | IKT-Risikomanagement | ⏳ als Nächstes |
 | **5** | Secrets-Management (Vault) | Ablösung von Klartext-Secrets durch HashiCorp Vault, inkl. VM-spezifischer Zugangsdaten | IKT-Risikomanagement | 🔜 geplant |
 | **6** | Compliance & Doku-Automatisierung | `terraform-docs`/`ansible-doc` generieren Teile dieser Dokumentation künftig automatisch | IKT-Risikomanagement | 🔜 geplant |
 | **parallel** | [Cyber Range](#-cyber-range) | Eigene VMs angreifen, Angriffe mit Suricata, Zeek, Snort und Wazuh erkennen, als Incident-Ticket dokumentieren | Resilienztests, Vorfallmanagement | 🔶 läuft |
