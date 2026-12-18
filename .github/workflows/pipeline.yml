@@ -6,7 +6,7 @@
 #   1️ Packer baut ein Ubuntu-22.04-Template in Proxmox
 #   2️ Checkov prüft Terraform-Code (HARTES GATE - bricht bei Fehlern ab)
 #   3️ Terraform deployed VM aus dem Template
-#   4️ Checkov scannt Ansible (Beobachtungsmodus - kein Abbruch)
+#   4️ Checkov scannt Ansible (Beobachtungsmodus, Abbruch nur beim Root-Login-Check)
 #   5️ Ansible konfiguriert Nginx-Webserver auf der VM
 #
 #  Erstellt am:         2026-06-27
@@ -389,10 +389,11 @@ jobs:
           echo "used_template_id=$USED_TEMPLATE_ID" >> $GITHUB_OUTPUT 
 
   # =================================================================
-  # JOB 4: ANSIBLE SECURITY-SCAN (BEOBACHTUNGSMODUS)
+  # JOB 4: ANSIBLE SECURITY-SCAN (BEOBACHTUNGSMODUS + ROOT-LOGIN-GATE)
   # =================================================================
   # Prüft Ansible-Playbooks auf Sicherheitsprobleme.
-  # SOFT-FAIL: zeigt Findings, bricht Pipeline aber NICHT ab.
+  # Schritt 3 SOFT-FAIL: zeigt Findings, bricht Pipeline NICHT ab.
+  # Schritt 4 HART: erlaubter Root-Login bricht die Pipeline ab.
   # =================================================================
   ansible-security-scan:
     needs: deploy-vm
@@ -420,7 +421,7 @@ jobs:
       # Schritt 3: Ansible-Scan durchführen (Beobachtungsmodus)
       # ---------------------------------------------------------------
       # continue-on-error: Job gilt als erfolgreich, auch wenn Checkov
-      # fehlschlägt → configure-vm wird NICHT blockiert.
+      # fehlschlägt → dieser Schritt blockiert configure-vm NICHT.
       - name: Checkov Ansible-Scan (Beobachtungsmodus)
         continue-on-error: true
         run: |
@@ -429,6 +430,15 @@ jobs:
           # --external-checks-dir ...  → Custom-Checks
           # --compact                  → Kompakte Ausgabe
           checkov -d ansible --framework ansible --external-checks-dir ansible/checks --compact
+
+      # ---------------------------------------------------------------
+      # Schritt 4: Root-Login-Check (STOPPT bei Fund)
+      # ---------------------------------------------------------------
+      # Kein continue-on-error: Bei FAILED bricht Job 4 ab, bevor
+      # Ansible (Job 5) die SSH-Konfiguration ausrollt.
+      - name: Root-Login-Check (blockierend)
+        run: |
+          checkov -d ansible --framework ansible --external-checks-dir ansible/checks --check CKV_ANSIBLE_CUSTOM_2 --compact
 
   # =================================================================
   # JOB 5: VM MIT ANSIBLE KONFIGURIEREN
@@ -640,4 +650,3 @@ jobs:
           git add docs/promotion-log.md
           git commit -m "Promotion: Template ${{ needs.deploy-vm.outputs.effective_template_id }}"
           git push origin HEAD:${{ github.head_ref || github.ref_name }}
-          
