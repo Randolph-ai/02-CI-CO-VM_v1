@@ -3,7 +3,7 @@
 # ============================================================
 # Autor:           Randolph Bluming
 # Erstellt am:     2026-06-29
-# Letzte Änderung: 2026-12-13
+# Letzte Änderung: 2026-12-22
 # Funktion:        Vollständige Konfiguration von Web- und DB-Server
 # Ziel-VMs:        web-server-prod (10.0.30.101)
 #                  db-server-prod  (10.0.30.102)
@@ -29,6 +29,7 @@
 #     4. Firewall (UFW) mit IP-Einschränkung aktivieren
 #     5. PostgreSQL starten & für Autostart aktivieren
 #     6. Prüfen ob PostgreSQL antwortet
+#     7. Root-Login per SSH verbieten (gleiche Datei wie PLAY 1)
 #
 #   PLAY 3 - Test-VM (Stichprobenprüfung, Phase 2B.2):
 #     1. SSH-Passwort-Login-Check (CIS-Härtung verifizieren)
@@ -279,6 +280,22 @@
           Host:     {{ ansible_hostname }}
           IP:       {{ ansible_default_ipv4.address }}
 
+    # ==========================================================
+    # TASK 12: ROOT-LOGIN PER SSH VERBIETEN
+    # ==========================================================
+    # Gleiche Datei und gleicher Inhalt wie in PLAY 1 (Web-Server)
+    # und im Packer-Template (ab Template 108).
+    # Nötig, weil der DB-Server aus dem alten Golden Image (2000)
+    # geklont wurde, das diese Sperre noch nicht enthält.
+    - name: Root-Login per SSH verbieten
+      copy:
+        content: "PermitRootLogin no\n"
+        dest: /etc/ssh/sshd_config.d/10-hardening.conf
+        owner: root
+        group: root
+        mode: '0644'
+      notify: SSH neu laden
+
   handlers:
     # ==========================================================
     # HANDLER: POSTGRESQL NEU STARTEN
@@ -287,6 +304,15 @@
       service:
         name: postgresql
         state: restarted
+
+    # ==========================================================
+    # HANDLER: SSH NEU LADEN (offene Sitzungen bleiben bestehen)
+    # ==========================================================
+    # Eigener Handler nötig: Handler gelten nur im eigenen Play.
+    - name: SSH neu laden
+      service:
+        name: ssh
+        state: reloaded
 
 # =================================================================
 # ================= PLAY 3: TEST-VM STICHPROBENPRÜFUNG ===========
